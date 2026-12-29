@@ -1,0 +1,12 @@
+name = "trainee-qr-portal"
+compatibility_date = "2026-12-29"
+pages_build_output_dir = "./public"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "trainee-portal"
+database_id = "63710dc4-3be3-4327-8390-8e72f7ca4593"
+
+[[r2_buckets]]
+binding = "PHOTOS"
+bucket_name = "trainee-photos"
