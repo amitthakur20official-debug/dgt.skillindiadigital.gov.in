@@ -5,7 +5,7 @@ pages_build_output_dir = "./public"
 [[d1_databases]]
 binding = "DB"
 database_name = "trainee-portal"
-database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+database_id = "63710dc4-3be3-4327-8390-8e72f7ca4593"
 
 [[r2_buckets]]
 binding = "PHOTOS"
