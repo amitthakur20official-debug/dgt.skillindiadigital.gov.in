@@ -1,3 +1,105 @@
+// ===== Firebase Storage helpers (replaces env.PHOTOS R2 binding) =====
+// Required env vars (set as Cloudflare secrets, not plain vars):
+//   FIREBASE_PROJECT_ID        -> e.g. "my-project-id"
+//   FIREBASE_STORAGE_BUCKET    -> e.g. "my-project-id.appspot.com"
+//   FIREBASE_CLIENT_EMAIL      -> from service account JSON "client_email"
+//   FIREBASE_PRIVATE_KEY       -> from service account JSON "private_key"
+//                                 (paste with real newlines or \n escaped, both handled below)
+
+let _cachedToken = null; // {token, exp} cached per-isolate
+
+function pemToDer(pem) {
+  const b64 = pem
+    .replace(/-----BEGIN PRIVATE KEY-----/, "")
+    .replace(/-----END PRIVATE KEY-----/, "")
+    .replace(/\\n/g, "\n")
+    .replace(/\n/g, "")
+    .trim();
+  return unb64(b64);
+}
+
+async function importPrivateKey(pem) {
+  const der = pemToDer(pem);
+  return crypto.subtle.importKey(
+    "pkcs8",
+    der,
+    { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
+    false,
+    ["sign"]
+  );
+}
+
+function b64url(bytesOrStr) {
+  let bytes;
+  if (typeof bytesOrStr === "string") bytes = enc.encode(bytesOrStr);
+  else bytes = new Uint8Array(bytesOrStr);
+  let bin = "";
+  for (const b of bytes) bin += String.fromCharCode(b);
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+async function getAccessToken(env) {
+  const now = Math.floor(Date.now() / 1000);
+  if (_cachedToken && _cachedToken.exp - 60 > now) return _cachedToken.token;
+
+  const header = { alg: "RS256", typ: "JWT" };
+  const claim = {
+    iss: env.FIREBASE_CLIENT_EMAIL,
+    scope: "https://www.googleapis.com/auth/devstorage.read_write",
+    aud: "https://oauth2.googleapis.com/token",
+    iat: now,
+    exp: now + 3600,
+  };
+  const unsigned = b64url(JSON.stringify(header)) + "." + b64url(JSON.stringify(claim));
+  const key = await importPrivateKey(env.FIREBASE_PRIVATE_KEY);
+  const sig = await crypto.subtle.sign("RSASSA-PKCS1-v1_5", key, enc.encode(unsigned));
+  const jwt = unsigned + "." + b64url(sig);
+
+  const res = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
+      assertion: jwt,
+    }),
+  });
+  if (!res.ok) throw new Error("Firebase auth failed: " + (await res.text()));
+  const data = await res.json();
+  _cachedToken = { token: data.access_token, exp: now + (data.expires_in || 3600) };
+  return _cachedToken.token;
+}
+
+async function firebasePut(env, key, bytes, contentType) {
+  const token = await getAccessToken(env);
+  const url = `https://storage.googleapis.com/upload/storage/v1/b/${encodeURIComponent(env.FIREBASE_STORAGE_BUCKET)}/o?uploadType=media&name=${encodeURIComponent(key)}`;
+  const res = await fetch(url, {
+    method: "POST",
+    headers: {
+      Authorization: "Bearer " + token,
+      "content-type": contentType || "application/octet-stream",
+    },
+    body: bytes,
+  });
+  if (!res.ok) throw new Error("Firebase upload failed: " + (await res.text()));
+  return res.json();
+}
+
+async function firebaseGet(env, key) {
+  const token = await getAccessToken(env);
+  const url = `https://storage.googleapis.com/storage/v1/b/${encodeURIComponent(env.FIREBASE_STORAGE_BUCKET)}/o/${encodeURIComponent(key)}?alt=media`;
+  const res = await fetch(url, { headers: { Authorization: "Bearer " + token } });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error("Firebase download failed: " + (await res.text()));
+  return res; // Response with the raw file body
+}
+
+async function firebaseDelete(env, key) {
+  const token = await getAccessToken(env);
+  const url = `https://storage.googleapis.com/storage/v1/b/${encodeURIComponent(env.FIREBASE_STORAGE_BUCKET)}/o/${encodeURIComponent(key)}`;
+  await fetch(url, { method: "DELETE", headers: { Authorization: "Bearer " + token } });
+}
+
+// ===== existing helpers (unchanged) =====
 const corsHeaders = {};
 const json = (data, status=200) => new Response(JSON.stringify(data), {status, headers:{"content-type":"application/json; charset=utf-8", ...corsHeaders}});
 const enc = new TextEncoder();
@@ -62,9 +164,10 @@ export async function onRequest({request, env}) {
     }
     if(path.startsWith("photo/") && method==="GET") {
       const key=decodeURIComponent(path.slice(6));
-      const obj=await env.PHOTOS.get(key);
-      if(!obj) return new Response("Not found",{status:404});
-      return new Response(obj.body,{headers:{"content-type":obj.httpMetadata?.contentType||"image/jpeg","cache-control":"public, max-age=3600"}});
+      const fbRes=await firebaseGet(env,key);
+      if(!fbRes) return new Response("Not found",{status:404});
+      const contentType=fbRes.headers.get("content-type")||"image/jpeg";
+      return new Response(fbRes.body,{headers:{"content-type":contentType,"cache-control":"public, max-age=3600"}});
     }
     if(path==="public" && method==="GET") {
       const token=url.searchParams.get("t");
@@ -111,7 +214,7 @@ export async function onRequest({request, env}) {
         const match=data.photo_data.match(/^data:(image\/(?:jpeg|png|webp));base64,(.+)$/);
         if(match) {
           const key=`students/${token}.${match[1].split("/")[1].replace("jpeg","jpg")}`;
-          await env.PHOTOS.put(key,unb64(match[2]),{httpMetadata:{contentType:match[1]}});
+          await firebasePut(env,key,unb64(match[2]),match[1]);
           await env.DB.prepare("UPDATE trainees SET photo_key=? WHERE id=?").bind(key,studentId).run();
         }
       }
@@ -122,7 +225,7 @@ export async function onRequest({request, env}) {
     if(path==="student" && method==="DELETE") {
       const data=await body(request);
       const r=await env.DB.prepare("SELECT photo_key FROM trainees WHERE id=?").bind(Number(data.id)).first();
-      if(r?.photo_key) await env.PHOTOS.delete(r.photo_key);
+      if(r?.photo_key) await firebaseDelete(env,r.photo_key);
       await env.DB.prepare("DELETE FROM trainees WHERE id=?").bind(Number(data.id)).run();
       return json({ok:true});
     }
