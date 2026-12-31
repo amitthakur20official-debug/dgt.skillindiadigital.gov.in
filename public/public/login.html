@@ -1,0 +1,26 @@
+<!doctype html><html lang="hi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Admin Login</title><link rel="stylesheet" href="/style.css"><body>
+<header class="site-header"><div class="topline">Trainee Details & Result Portal</div>
+<div class="brandrow"><button class="hamb menu-open" aria-label="Open menu">☰</button><div class="brand">INSTITUTE<br>PORTAL</div><div class="brand skill">Skill & Training</div><div class="brand dgt">ITI</div></div>
+<nav><a class="active" href="/">RESULT</a><a href="#">INSTRUCTOR SELF REGISTRATION</a><a href="/login.html">LOGIN</a></nav>
+<aside class="drawer" id="drawer" aria-hidden="true">
+  <button class="drawer-close" aria-label="Close menu">×</button>
+  <div class="drawer-items">
+    <details><summary>GRIEVANCE</summary><a href="#">Submit Grievance</a><a href="#">Track Grievance</a></details>
+    <details><summary>DOWNLOAD</summary><a href="#">Admit Card</a><a href="#">Certificate / Documents</a></details>
+    <details><summary>VERIFICATION</summary><a href="#">Trainee Verification</a><a href="#">Certificate Verification</a></details>
+    <details><summary>IMPORTANT LINKS</summary><a href="/">Result</a><a href="/login.html">Admin Login</a></details>
+    <a class="drawer-single" href="#">REGISTER AS EXAMINER</a>
+    <a class="drawer-single" href="#">HELP & SUPPORT</a>
+    <a class="drawer-single" href="#">PM-SETU ToT <span>●</span></a>
+  </div>
+<div class="verify-panel" id="verifyPanel" aria-hidden="true">
+  <div class="verify-head"><button type="button" class="verify-back" id="verifyBack">← <span>Back</span></button><button type="button" class="verify-close" id="verifyClose" aria-label="Close">×</button></div>
+  <div class="verify-links">
+    <a href="/marksheet-verification.html">Marksheet</a>
+    <a href="/certificate-verification.html">Certificate</a>
+  </div>
+</div>
+</aside>
+<div class="drawer-shade" id="drawerShade"></div></header>
+<main class="auth"><h1>Admin Login</h1><form id="login"><label>Username<input name="username" required></label><label>Password<input type="password" name="password" required></label><button>Login</button><p id="msg" class="error"></p></form></main>
+<script>document.getElementById('login').onsubmit=async e=>{e.preventDefault();let d=Object.fromEntries(new FormData(e.target));let r=await fetch('/api/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(d)});let j=await r.json();if(r.ok)location.href='/admin.html';else document.getElementById('msg').textContent=j.error||'Login failed'}</script><script src="/drawer.js"></script></body></html>
