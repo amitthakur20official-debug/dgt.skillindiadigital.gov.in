@@ -204,9 +204,9 @@ export async function onRequest({request, env}) {
         await env.DB.prepare("UPDATE trainees SET "+fields.map(k=>k+"=?").join(",")+",updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(...values,id).run();
         await env.DB.prepare("DELETE FROM trainee_marks WHERE trainee_id=?").bind(id).run();
       } else {
-        const cols=["token",...fields].join(",");
-        const qs=["?",...fields.map(()=>"?")].join(",");
-        const res=await env.DB.prepare(`INSERT INTO trainees(${cols}) VALUES(${qs})`).bind(token,...values).run();
+        const cols=["token","name",...fields].join(",");
+const qs=["?","?",...fields.map(()=>"?")].join(",");
+const res=await env.DB.prepare(`INSERT INTO trainees(${cols}) VALUES(${qs})`).bind(token,String(data.student_name),...values).run();
         data.id=res.meta.last_row_id;
       }
       const studentId=id||data.id;
