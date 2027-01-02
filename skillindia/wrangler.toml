@@ -6,3 +6,8 @@ pages_build_output_dir = "./public"
 binding = "DB"
 database_name = "trainee-portal"
 database_id = "a24f3987-7836-4174-b076-92a3228ed39e"
+compatibility_date = "2025-01-01"
+
+[vars]
+CLOUDINARY_CLOUD_NAME = "pszwgwis"
+CLOUDINARY_UPLOAD_PRESET = "Skillindia_photoso"
