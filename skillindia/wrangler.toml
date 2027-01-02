@@ -10,4 +10,4 @@ compatibility_date = "2025-01-01"
 
 [vars]
 CLOUDINARY_CLOUD_NAME = "pszwgwis"
-CLOUDINARY_UPLOAD_PRESET = "Skillindia_photoso"
+CLOUDINARY_UPLOAD_PRESET = "Skillindia _photoso"
