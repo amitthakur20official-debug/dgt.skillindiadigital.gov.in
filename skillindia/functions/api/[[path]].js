@@ -72,11 +72,6 @@ async function body(request) {
   try { return await request.json(); } catch { return {}; }
 }
 
-// Cloudinary URL ho to direct, purani key ho to /api/photo/ se
-const photoUrlFor = (key) => !key ? null
-  : key.startsWith("http") ? key
-  : "/api/photo/" + encodeURIComponent(key);
-
 const fields = [
   "roll_no", "student_name", "father_name", "dob", "trade_code",
   "trade_name", "admission_year", "iti_code", "iti_name", "shift",
@@ -97,7 +92,10 @@ async function readTrainee(env, id) {
   ).bind(id).all();
 
   trainee.marks = marks.results || [];
-  trainee.photo_url = photoUrlFor(trainee.photo_key);
+
+  if (trainee.photo_key) {
+    trainee.photo_url = "/api/photo/" + encodeURIComponent(trainee.photo_key);
+  }
 
   return trainee;
 }
@@ -206,7 +204,10 @@ export async function onRequest({ request, env }) {
         "SELECT serial_no,year_label,subject_name,max_marks,marks_secured,max_marks_other FROM trainee_marks WHERE trainee_id=? ORDER BY id"
       ).bind(row.id).all();
 
-      row.photo_url = photoUrlFor(row.photo_key);
+      if (row.photo_key) {
+        row.photo_url = "/api/photo/" + encodeURIComponent(row.photo_key);
+      }
+
       row.marks = marks.results || [];
       delete row.id;
       delete row.photo_key;
@@ -231,7 +232,7 @@ export async function onRequest({ request, env }) {
       return json({
         students: (result.results || []).map(x => ({
           ...x,
-          photo_url: photoUrlFor(x.photo_key)
+          photo_url: x.photo_key ? "/api/photo/" + encodeURIComponent(x.photo_key) : null
         }))
       });
     }
